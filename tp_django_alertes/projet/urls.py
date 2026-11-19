@@ -24,4 +24,6 @@ urlpatterns = [
     path('', include('DHT.urls')),
     path("api/get", api.Dlist, name='json'),
     path("api/post", api.Dhtviews.as_view(), name='json'),
+    # Même enregistrement, à l'adresse utilisée par le capteur ESP8266 (SERVEUR_URL dans config.h)
+    path("api/v1/mesures", api.Dhtviews.as_view(), name='mesures_capteur'),
 ]

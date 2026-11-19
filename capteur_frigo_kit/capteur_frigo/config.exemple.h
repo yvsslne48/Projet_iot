@@ -3,17 +3,18 @@
 
 // ---- Wi-Fi ----
 // L'ESP8266 ne capte que le Wi-Fi 2,4 GHz (pas le 5 GHz).
-
 #define WIFI_SSID          "NOM_DU_WIFI_2_4GHZ"
 #define WIFI_MOT_DE_PASSE  "MOT_DE_PASSE_WIFI"
-
 
 // ---- Serveur qui reçoit les mesures ----
 // Test  : l'adresse affichée par serveur_test.py à son démarrage, par exemple
 //         "http://192.168.1.50:8080/api/v1/mesures"
 // Final : l'adresse du serveur en ligne, par exemple
 //         "https://monitoring.mon-labo.ma/api/v1/mesures"
-#define SERVEUR_URL        "http://10.9.9.24:8080/api/v1/mesures"
+// #define SERVEUR_URL        "http://10.9.9.24:8080/api/v1/mesures"
+#define SERVEUR_URL        "https://yassine991.pythonanywhere.com/api/v1/mesures"
+
+// TP Django en ligne : "https://yassine991.pythonanywhere.com/api/post"
 #define JETON_CAPTEUR      "jeton-test-frigo01"   // le même que JETON dans serveur_test.py
 
 // ---- Identité du capteur ----

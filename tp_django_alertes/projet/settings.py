@@ -148,26 +148,34 @@ GMAIL_MOT_DE_PASSE_APPLICATION = _env('GMAIL_MOT_DE_PASSE_APPLICATION', 'SMTP_MO
 EMAIL_EXPEDITEUR = _env('SMTP_EXPEDITEUR', defaut=GMAIL_ADRESSE)
 
 if GMAIL_ADRESSE and GMAIL_MOT_DE_PASSE_APPLICATION:
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': _env('SMTP_HOTE', defaut='smtp.gmail.com'),
-                'port': int(_env('SMTP_PORT', defaut='587')),
-                'use_tls': True,
-                'username': GMAIL_ADRESSE,
-                'password': GMAIL_MOT_DE_PASSE_APPLICATION,
-                'timeout': 20,
-            },
+    _MAILER = {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': _env('SMTP_HOTE', defaut='smtp.gmail.com'),
+            'port': int(_env('SMTP_PORT', defaut='587')),
+            'use_tls': True,
+            'username': GMAIL_ADRESSE,
+            'password': GMAIL_MOT_DE_PASSE_APPLICATION,
+            'timeout': 20,
         },
     }
 else:
     # Gmail pas encore réglé dans .env : les e-mails s'affichent dans la console.
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-        },
-    }
+    _MAILER = {'BACKEND': 'django.core.mail.backends.console.EmailBackend', 'OPTIONS': {}}
+
+import django  # noqa: E402
+
+if django.VERSION >= (6, 1):
+    MAILERS = {'default': _MAILER}
+else:
+    # Django 5.x (ex. PythonAnywhere) : anciens réglages EMAIL_*, mêmes valeurs.
+    EMAIL_BACKEND = _MAILER['BACKEND']
+    EMAIL_HOST = _MAILER['OPTIONS'].get('host', 'localhost')
+    EMAIL_PORT = _MAILER['OPTIONS'].get('port', 25)
+    EMAIL_USE_TLS = _MAILER['OPTIONS'].get('use_tls', False)
+    EMAIL_HOST_USER = _MAILER['OPTIONS'].get('username', '')
+    EMAIL_HOST_PASSWORD = _MAILER['OPTIONS'].get('password', '')
+    EMAIL_TIMEOUT = _MAILER['OPTIONS'].get('timeout')
 
 # Destinataires des alertes (séparés par des virgules). Par défaut : l'adresse Gmail elle-même.
 ALERTE_DESTINATAIRES = [a.strip() for a in _env('ALERTE_DESTINATAIRES', defaut=GMAIL_ADRESSE).split(',')
