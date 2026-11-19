@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring des réfrigérateurs</title>
+<style>
+:root {
+  --fond: #f4f6f9; --carte: #ffffff; --texte: #1d2330; --doux: #5c6475; --bord: #d9dde5;
+  --normal: #1b7f3b; --vigilance: #a15c00; --hors: #c62828; --inconnu: #6b7280; --accent: #1f5fbf;
+  --bandeau: #fde8e8; --test: #6d28d9;
+  --serie: #2a78d6; --critique: #d03b3b; --bande: #0ca30c; --grille: #ebebe7; --axe: #c3c2b7;
+  --entete: #2f6fca; --entete-alerte: #c62828;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #12151b; --carte: #1b1f27; --texte: #e8eaf0; --doux: #a3aab8; --bord: #2c323d;
+    --normal: #4caf6a; --vigilance: #f0a541; --hors: #ef5350; --inconnu: #9aa1ad; --accent: #6ea2ff;
+    --bandeau: #3a1d1f; --test: #a78bfa;
+    --serie: #3987e5; --grille: #2c313b; --axe: #454c59;
+    --entete: #2c5aa0; --entete-alerte: #b3261e;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond);
+  color: var(--texte); font-size: 15px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px;
+  border-bottom: 1px solid var(--bord); background: var(--carte); }
+header h1 { font-size: 18px; margin: 0; flex: 1 1 auto; }
+header .moi { color: var(--doux); font-size: 14px; }
+main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+button { font: inherit; border-radius: 8px; border: 1px solid var(--bord); background: var(--carte);
+  color: var(--texte); padding: 7px 12px; cursor: pointer; }
+button.principal { background: var(--entete); border-color: var(--entete); color: #fff; font-weight: 600; }
+button.danger { background: var(--hors); border-color: var(--hors); color: #fff; font-weight: 600; }
+a { color: var(--accent); }
+#bandeau { display: none; background: var(--bandeau); border: 1px solid var(--hors); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 16px; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+#bandeau.visible { display: flex; }
+#bandeau strong { color: var(--hors); font-size: 16px; flex: 1 1 260px; }
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px 16px;
+  border-top: 5px solid var(--inconnu); }
+.carte.normal { border-top-color: var(--normal); } .carte.vigilance { border-top-color: var(--vigilance); }
+.carte.hors_plage { border-top-color: var(--hors); }
+.carte h2 { font-size: 16px; margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: center; gap: 4px 8px; }
+.carte h2 > span:first-child { white-space: nowrap; }
+.etiquette { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; color: #fff;
+  background: var(--inconnu); white-space: nowrap; }
+.etiquette.normal { background: var(--normal); } .etiquette.vigilance { background: var(--vigilance); }
+.etiquette.hors_plage { background: var(--hors); } .etiquette.test { background: var(--test); }
+.temp { font-size: 40px; font-weight: 700; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.carte.hors_plage .temp { color: var(--hors); } .carte.vigilance .temp { color: var(--vigilance); }
+.age { color: var(--doux); font-size: 14px; margin: 0 0 6px; }
+.age.retard { color: var(--vigilance); font-weight: 600; } .age.muet { color: var(--hors); font-weight: 600; }
+.details { color: var(--doux); font-size: 13px; line-height: 1.6; }
+section { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px 16px;
+  margin-bottom: 16px; }
+section h3 { margin: 0 0 10px; font-size: 16px; }
+.defile { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+th { color: var(--doux); font-weight: 600; } td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.couleur-normal { color: var(--normal); font-weight: 600; } .couleur-vigilance { color: var(--vigilance); font-weight: 600; }
+.couleur-hors_plage { color: var(--hors); font-weight: 600; }
+#connexion { max-width: 380px; margin: 60px auto; background: var(--carte); border: 1px solid var(--bord);
+  border-radius: 12px; padding: 20px; }
+#connexion h2 { margin: 0 0 14px; font-size: 18px; }
+label { display: block; font-size: 14px; margin: 10px 0 4px; color: var(--doux); }
+input, textarea { width: 100%; font: inherit; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--bord);
+  background: var(--fond); color: var(--texte); }
+textarea { min-height: 100px; }
+.erreur { color: var(--hors); font-size: 14px; min-height: 20px; margin-top: 8px; }
+.pied { color: var(--doux); font-size: 13px; text-align: center; margin: 20px 0; }
+dialog { border: 1px solid var(--bord); border-radius: 12px; background: var(--carte); color: var(--texte);
+  width: min(460px, calc(100vw - 32px)); padding: 18px; }
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.ligne { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+.cache { display: none !important; }
+select { width: 100%; font: inherit; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--bord);
+  background: var(--fond); color: var(--texte); }
+input:disabled, textarea:disabled, select:disabled { opacity: .75; }
+.outils { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.outils button { font-size: 13px; padding: 5px 10px; }
+tr.cliquable { cursor: pointer; }
+tr.cliquable:hover td { background: var(--fond); }
+.ligne.gauche { justify-content: flex-start; margin-top: 0; }
+.resume { margin: 12px 0 0; font-size: 14px; }
+.controles { list-style: none; padding: 0; margin: 8px 0 0; }
+.controles > li { display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; padding: 8px 0;
+  border-bottom: 1px solid var(--bord); font-size: 14px; }
+.controles .icone { font-weight: 700; text-align: center; }
+.controles .ok .icone, .icone-ok { color: var(--normal); }
+.controles .attention .icone, .icone-attention { color: var(--vigilance); }
+.controles .erreur .icone, .icone-erreur { color: var(--hors); }
+.equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+.membre { border: 1px solid var(--bord); border-radius: 10px; padding: 10px; text-align: center; }
+.membre svg { width: 168px; height: 168px; max-width: 100%; display: block; margin: 8px auto; border-radius: 6px; }
+.membre code { font-size: 12px; word-break: break-all; }
+h4 { margin: 18px 0 4px; font-size: 15px; }
+.etapes { margin: 10px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.etapes li { margin-bottom: 8px; }
+.conclusion { margin-top: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--bord); font-weight: 600; }
+.conclusion.reussi { border-color: var(--normal); color: var(--normal); }
+.conclusion.echoue { border-color: var(--hors); color: var(--hors); }
+dialog.large { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding-bottom: 0; }
+dialog.large textarea { min-height: 64px; }
+#ticket-boutons { position: sticky; bottom: 0; background: var(--carte); padding: 10px 0 14px; margin-top: 8px;
+  border-top: 1px solid var(--bord); }
+.historique { margin-top: 6px; font-size: 13px; color: var(--doux); line-height: 1.6; }
+#message { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
+  background: var(--texte); color: var(--carte); padding: 10px 16px; border-radius: 8px;
+  max-width: calc(100vw - 32px); font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+#message.erreur-message { background: var(--hors); color: #fff; }
+.qr-lien { display: inline-block; border: 1px solid var(--bord); border-radius: 10px; padding: 8px; margin-top: 6px;
+  max-width: 100%; text-align: center; }
+.qr-lien svg { width: 168px; height: 168px; display: block; margin: 0 auto 6px; border-radius: 6px; }
+.qr-lien a { font-size: 12px; word-break: break-all; }
+/* Historique des alertes sur téléphone : une fiche par alerte au lieu de 7 colonnes à faire défiler */
+@media (max-width: 640px) {
+  table.empile thead { display: none; }
+  table.empile tr { display: block; padding: 6px 0; border-bottom: 1px solid var(--bord); }
+  table.empile td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border: 0;
+    padding: 3px 4px; white-space: normal; text-align: right; }
+  table.empile td::before { content: attr(data-label); color: var(--doux); font-weight: 600; text-align: left; }
+  table.empile td[colspan]::before { content: none; }
+}
+/* Courbes : une série par graphique, grille discrète, plage autorisée en fond */
+.entete-courbes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.entete-courbes h3 { margin: 0; flex: 1 1 auto; }
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.filtres button { font-size: 13px; padding: 5px 10px; }
+.filtres button[aria-pressed="true"] { background: var(--texte); color: var(--carte); border-color: var(--texte); font-weight: 600; }
+.filtres select { width: auto; font-size: 13px; padding: 5px 8px; }
+.graphes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; transition: opacity .2s; }
+.graphes.chargement { opacity: .5; }
+.graphe { margin: 0; min-width: 0; }
+.graphe figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 14px; margin-bottom: 6px; }
+.trace { position: relative; }
+.trace svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.trace svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.trace .grille { stroke: var(--grille); stroke-width: 1; shape-rendering: crispEdges; }
+.trace .axe { stroke: var(--axe); stroke-width: 1; shape-rendering: crispEdges; }
+.trace .axe-texte, .trace .bande-texte { fill: var(--doux); font-size: 11px; font-variant-numeric: tabular-nums; }
+.trace .bande { fill: var(--bande); fill-opacity: .1; }
+.trace .bande-bord { stroke: var(--bande); stroke-opacity: .45; stroke-width: 1; shape-rendering: crispEdges; }
+.trace .ligne { fill: none; stroke: var(--serie); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trace .ligne.hors { stroke: var(--critique); }
+.trace .point { fill: var(--serie); } .trace .point.hors { fill: var(--critique); }
+.trace .fin, .trace .viseur-point { fill: var(--serie); stroke: var(--carte); stroke-width: 2; }
+.trace .fin.hors, .trace .viseur-point.hors { fill: var(--critique); }
+.trace .valeur-fin { fill: var(--texte); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--carte);
+  stroke-width: 3px; stroke-linejoin: round; }
+.trace .viseur { stroke: var(--doux); stroke-width: 1; shape-rendering: crispEdges; }
+.infobulle { position: absolute; z-index: 2; pointer-events: none; background: var(--carte); border: 1px solid var(--bord);
+  border-radius: 8px; padding: 6px 10px; font-size: 13px; line-height: 1.4; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .15); }
+.infobulle b { font-size: 15px; } .infobulle span { display: block; }
+.tg-code { margin-top: 6px; } .tg-code:empty { display: none; }
+.controles li button { margin-left: 6px; font-size: 13px; padding: 3px 10px; }
+.wa-ligne { margin-top: 2px; }
+.wa-zone { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--bord); border-radius: 10px;
+  background: var(--fond); max-width: 640px; }
+.wa-zone:empty, .wa-suivi:empty { display: none; }
+.wa-zone .etapes { margin: 0; }
+.wa-zone button { margin: 0; font-size: 14px; padding: 6px 12px; }
+.wa-zone .qr-lien { display: block; width: max-content; background: var(--carte); }
+.wa-zone .erreur:empty { display: none; }
+.wa-suivi { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--doux); }
+.wa-suivi.reussi { color: var(--normal); } .wa-suivi.echoue { color: var(--hors); }
+.champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 12px; }
+.champs label { margin-top: 6px; }
+/* Tableau de bord : pour chaque réfrigérateur, trois cartes (Température, Humidité, Incident) */
+.liens { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.liens a { font-weight: 600; text-decoration: none; } .liens a:hover { text-decoration: underline; }
+.frigo { margin-bottom: 22px; }
+.frigo-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 17px; margin: 0 0 10px; }
+.frigo-titre .details { font-weight: 400; }
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.tuile { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; overflow: hidden;
+  display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+.tuile h3 { margin: 0; padding: 9px 12px; font-size: 15px; text-align: center; background: var(--entete); color: #fff; }
+.tuile.en-cours h3 { background: var(--entete-alerte); }
+.tuile .corps { padding: 14px 16px 16px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  text-align: center; flex: 1; }
+.tuile .valeur { font-size: 44px; font-weight: 700; line-height: 1.15; }
+.tuile .valeur.hors_plage { color: var(--hors); } .tuile .valeur.vigilance { color: var(--vigilance); }
+.tuile .age { margin: 0; }
+.tuile .bouton-graphe { margin-top: auto; }
+.tuile .corps > .details:last-of-type { margin-bottom: 10px; }
+.tuile.incident .corps { align-items: stretch; text-align: left; gap: 2px; }
+.incident-etat { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.incident-etat.ok { color: var(--normal); } .incident-etat.en-alerte { color: var(--hors); }
+.incident-bloc + .incident-bloc { border-top: 1px solid var(--bord); margin-top: 10px; padding-top: 10px; }
+.incident-bloc .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; color: #fff;
+  white-space: nowrap; }
+.badge.vert { background: #1b7f3b; } .badge.orange { background: #a15c00; } .badge.rouge { background: #c62828; }
+.badge.gris { background: #6b7280; }
+.entete-archives { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px;
+  margin-bottom: 12px; }
+.entete-archives h2 { margin: 0; font-size: 20px; }
+.entete-archives a { font-weight: 600; text-decoration: none; }
+dialog.graphe-dialogue { width: min(940px, calc(100vw - 24px)); }
+.dialogue-entete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fermer-x { border: 0; background: transparent; font-size: 22px; line-height: 1; padding: 4px 8px; }
+#graphe-dialogue { margin: 0; transition: opacity .2s; } #graphe-dialogue.chargement { opacity: .5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Monitoring des réfrigérateurs</h1>
+  <span class="moi" id="moi"></span>
+  <button id="bouton-son" class="cache" title="Les navigateurs exigent un clic avant de jouer un son">Activer l'alarme sonore</button>
+  <button id="bouton-deconnexion" class="cache">Déconnexion</button>
+</header>
+
+<form id="connexion" class="cache">
+  <h2>Connexion</h2>
+  <label for="email">E-mail</label>
+  <input id="email" type="email" autocomplete="username" required>
+  <label for="mdp">Mot de passe</label>
+  <input id="mdp" type="password" autocomplete="current-password" required>
+  <div class="ligne"><button class="principal" type="submit">Se connecter</button></div>
+  <div class="erreur" id="erreur-connexion"></div>
+</form>
+
+<main id="appli" class="cache">
+  <div id="bandeau">
+    <strong id="bandeau-texte"></strong>
+    <button id="bandeau-son" class="danger">Activer le son</button>
+  </div>
+  <div id="vue-tableau">
+  <div class="liens"><a href="#archives">📁 Archives des incidents</a></div>
+  <div id="frigos"></div>
+  <section>
+    <h3>Dernières mesures reçues</h3>
+    <div class="defile"><table>
+      <thead><tr><th>Mesurée</th><th class="n">Température</th><th>État</th><th>Réfrigérateur</th>
+        <th class="n">Humidité</th><th>N°</th><th>Source</th></tr></thead>
+      <tbody id="mesures"></tbody>
+    </table></div>
+  </section>
+  <section id="verification" class="cache">
+    <h3>Vérification du système (administrateur)</h3>
+    <p class="details" style="margin:0 0 10px">« Tout vérifier » contrôle le serveur, le capteur, l'équipe, les
+      sauvegardes et le journal, et envoie un message de test à chaque personne. « Tester l'alarme » envoie une
+      vraie alerte [TEST] aux téléphones (N1, puis N2 et N3) : il faut ensuite appuyer sur « J'ai vu ».</p>
+    <div class="ligne gauche">
+      <button class="principal" id="bouton-verifier">Tout vérifier</button>
+      <button id="bouton-test-alarme">Tester l'alarme sur les téléphones</button>
+    </div>
+    <div id="verif-resume" class="resume"></div>
+    <ul id="verif-liste" class="controles"></ul>
+    <div id="test-alarme" class="cache">
+      <h4>Test d'alarme</h4>
+      <ol class="etapes" id="test-etapes"></ol>
+      <div class="ligne gauche"><button id="bouton-arreter-test" class="cache">Arrêter le test</button></div>
+      <div id="test-conclusion" class="cache conclusion"></div>
+    </div>
+    <div id="verif-equipe-bloc" class="cache">
+      <h4>Abonner les téléphones</h4>
+      <p class="details" style="margin:0">Sur chaque téléphone (avec l'application ntfy installée), scannez le code
+        de la personne avec l'appareil photo, puis touchez le lien : ntfy s'ouvre sur son sujet.</p>
+      <div id="verif-equipe" class="equipe"></div>
+    </div>
+    <div id="telegram-bloc">
+      <h4>Telegram : conversation avec le bot</h4>
+      <p class="details" style="margin:0">Les alertes sonnent sur ntfy. Dans Telegram, chaque personne reliée reçoit
+        les informations (qui a pris l'alerte en charge, messages des collègues, retour à la normale). Après
+        « J'ai vu », le bot lui demande ce qu'elle a constaté ou fait : elle lui répond de n'importe où.
+        /etat donne la température de chaque réfrigérateur.</p>
+      <div id="telegram-etat" class="resume"></div>
+      <ul id="telegram-personnes" class="controles"></ul>
+    </div>
+    <div id="whatsapp-bloc">
+      <h4>WhatsApp et appels</h4>
+      <p class="details" style="margin:0">Gratuit, avec CallMeBot. Chaque personne reliée reçoit sur son WhatsApp
+        les alertes et les informations, sans pouvoir y répondre : « J'ai vu » se fait sur ntfy, la discussion reste
+        sur Telegram. Le superviseur (N2) et le directeur (N3) sont aussi appelés sur Telegram quand l'alerte monte
+        jusqu'à eux sans ACK.</p>
+      <div id="whatsapp-etat" class="resume"></div>
+      <ul id="whatsapp-personnes" class="controles"></ul>
+    </div>
+  </section>
+  </div>
+  <div id="vue-archives" class="cache">
+  <section>
+    <div class="entete-archives">
+      <h2>Archives des incidents</h2>
+      <a href="#">← Retour au tableau de bord</a>
+    </div>
+    <div class="filtres" style="margin-bottom:10px">
+      <select id="archives-frigo" class="cache" aria-label="Réfrigérateur"></select>
+      <button type="button" data-rapport="pdf">Rapport PDF (30 jours)</button>
+      <button type="button" data-rapport="csv">Mesures (Excel)</button>
+    </div>
+    <p class="details" id="archives-resume" style="margin:0 0 8px"></p>
+    <div class="defile"><table class="empile">
+      <thead><tr><th>ID</th><th>Date début</th><th>Date fin</th><th>Durée</th><th class="n">Compteur d'alertes</th>
+        <th class="n">Temp. max (°C)</th><th>État</th></tr></thead>
+      <tbody id="archives"></tbody>
+    </table></div>
+  </section>
+  </div>
+  <p class="pied">Mise à jour toutes les 15 s · <span id="maj"></span> · Administration avancée :
+    <a href="/docs" target="_blank" rel="noopener">API (/docs)</a></p>
+</main>
+
+<div id="message" class="cache" role="status"></div>
+
+<dialog id="dialogue-ack">
+  <form method="dialog" id="formulaire-ack">
+    <h3 style="margin:0 0 6px" id="ack-titre">ACK</h3>
+    <div class="details" id="ack-details"></div>
+    <label for="ack-message">Votre message (obligatoire)</label>
+    <textarea id="ack-message" maxlength="2000" placeholder="Ex. : porte mal fermée, refermée à 14 h 10"></textarea>
+    <div class="erreur" id="ack-erreur"></div>
+    <div class="ligne">
+      <button type="button" id="ack-annuler">Annuler</button>
+      <button type="submit" class="principal" id="ack-valider">Enregistrer l'ACK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dialogue-ticket" class="large">
+  <form method="dialog" id="formulaire-ticket">
+    <h3 style="margin:0 0 6px" id="ticket-titre">Ticket</h3>
+    <div class="details" id="ticket-infos"></div>
+    <div class="historique" id="ticket-excursion"></div>
+    <label for="ticket-cause">Cause</label>
+    <textarea id="ticket-cause" maxlength="4000" placeholder="Ex. : porte mal fermée après la livraison"></textarea>
+    <label for="ticket-impact">Décision sur les réactifs</label>
+    <select id="ticket-impact">
+      <option value="a_evaluer">À évaluer</option>
+      <option value="aucun">Aucun impact</option>
+      <option value="quarantaine">Mis en quarantaine</option>
+      <option value="destruction">Détruits</option>
+    </select>
+    <label for="ticket-lots">Lots concernés</label>
+    <input id="ticket-lots" maxlength="2000" placeholder="Ex. : lots 24A17, 24B02 (vide si aucun)">
+    <label for="ticket-actions">Actions immédiates</label>
+    <textarea id="ticket-actions" maxlength="4000" placeholder="Ex. : porte refermée, réactifs transférés"></textarea>
+    <label for="ticket-corrective">Action corrective</label>
+    <textarea id="ticket-corrective" maxlength="4000" placeholder="Ex. : rappel de la consigne, alarme de porte"></textarea>
+    <div class="historique" id="ticket-commentaires"></div>
+    <label for="ticket-commentaire">Ajouter un commentaire</label>
+    <textarea id="ticket-commentaire" maxlength="4000" style="min-height:60px"></textarea>
+    <div class="details" id="ticket-aide"></div>
+    <div class="erreur" id="ticket-erreur"></div>
+    <div class="ligne" id="ticket-boutons"></div>
+  </form>
+</dialog>
+
+<dialog id="dialogue-graphe" class="large graphe-dialogue">
+  <div class="dialogue-entete">
+    <h3 style="margin:0" id="graphe-titre">Graphe</h3>
+    <button type="button" class="fermer-x" id="graphe-fermer" aria-label="Fermer">✕</button>
+  </div>
+  <div class="filtres" role="group" aria-label="Période du graphe" style="margin:10px 0 8px">
+    <button type="button" data-heures="6" aria-pressed="false">6 h</button>
+    <button type="button" data-heures="24" aria-pressed="true">24 h</button>
+    <button type="button" data-heures="168" aria-pressed="false">7 j</button>
+    <button type="button" data-heures="720" aria-pressed="false">30 j</button>
+    <button type="button" id="courbe-export" title="Toutes les valeurs de la période, pour Excel">Valeurs (Excel)</button>
+  </div>
+  <figure class="graphe" id="graphe-dialogue">
+    <figcaption><span class="details resume-courbe"></span></figcaption>
+    <div class="trace"></div>
+  </figure>
+  <div class="ligne" style="padding-bottom:16px"><button type="button" id="graphe-ok">Fermer</button></div>
+</dialog>
+
+<script>
+"use strict";
+const ETATS = { normal: "Normal", vigilance: "Vigilance", hors_plage: "Hors plage", inconnu: "Pas de mesure" };
+const SOURCES = { capteur: "capteur", simulee: "simulation", manuelle: "saisie manuelle" };
+const STATUTS = { ouvert: "ouvert", acquitte: "acquitté", en_traitement: "en traitement", resolu: "résolu", cloture: "clôturé" };
+let jeton = lire("jeton", sessionStorage);
+let donnees = null, minuterie = null, excursionAck = null;
+
+function lire(cle, stockage) { try { return stockage.getItem(cle); } catch (e) { return null; } }
+function ecrire(cle, valeur, stockage) {
+  try { valeur === null ? stockage.removeItem(cle) : stockage.setItem(cle, valeur); } catch (e) { /* stockage indisponible */ }
+}
+const $ = (id) => document.getElementById(id);
+const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Heures affichées dans le fuseau du laboratoire, avec le décalage donné par le serveur (et non celui de
+// l'appareil, qui peut ne pas connaître le retour du Maroc à UTC+0) : mêmes heures que les rapports et alertes.
+let decalageMin = 0;
+// Écart entre l'horloge du serveur et celle de l'appareil : l'âge des valeurs reste juste même si l'heure du PC
+// ou du téléphone est fausse.
+let ecartHorloge = 0, rythme = { intervalle_releve_min: 20, delai_muet_min: 40 };
+const heure = (iso, avecDate = true) => iso ? new Date(Date.parse(iso) + decalageMin * 60000).toLocaleString("fr-FR",
+  { timeZone: "UTC", hour: "2-digit", minute: "2-digit", ...(avecDate ? { day: "2-digit", month: "2-digit" } : {}) }) : "—";
+const dateHeure = (iso) => iso ? new Date(Date.parse(iso) + decalageMin * 60000).toLocaleString("fr-FR", { timeZone: "UTC",
+  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+// Durée en jours, heures, minutes et secondes : « 1 h 05 min 09 s », « 2 j 3 h 04 min 00 s », « 45 s ».
+function dureeJhms(secondes) {
+  let s = Math.max(0, Math.floor(secondes));
+  const j = Math.floor(s / 86400), h = Math.floor((s %= 86400) / 3600), m = Math.floor((s %= 3600) / 60);
+  s %= 60;
+  const deux = (n) => String(n).padStart(2, "0");
+  if (j) return `${j} j ${h} h ${deux(m)} min ${deux(s)} s`;
+  if (h) return `${h} h ${deux(m)} min ${deux(s)} s`;
+  return m ? `${m} min ${deux(s)} s` : `${s} s`;
+}
+const degres = (v) => v === null || v === undefined ? "—" : v.toFixed(1).replace(".", ",") + " °C";
+function duree(minutes) {
+  if (minutes < 60) return minutes + " min";
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h < 24 ? `${h} h ${String(m).padStart(2, "0")} min` : `${Math.floor(h / 24)} j ${h % 24} h`;
+}
+
+async function api(chemin, options = {}) {
+  const reponse = await fetch(chemin, { ...options, headers: { "Content-Type": "application/json",
+    ...(jeton ? { Authorization: "Bearer " + jeton } : {}), ...(options.headers || {}) } });
+  if (reponse.status === 401) { deconnecter(); throw new Error("Session expirée : reconnectez-vous."); }
+  const corps = await reponse.json().catch(() => ({}));
+  if (!reponse.ok) throw new Error(typeof corps.detail === "string" ? corps.detail : "Erreur " + reponse.status);
+  return corps;
+}
+
+// ---------- Alarme sonore (Web Audio : aucun fichier à télécharger) ----------
+let audio = null, sonActif = lire("son", localStorage) === "oui", alarmeEnCours = false, boucleSon = null;
+function bip(debut, frequence, longueur) {
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = "square"; osc.frequency.value = frequence;
+  gain.gain.setValueAtTime(0.0001, debut);
+  gain.gain.exponentialRampToValueAtTime(0.25, debut + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, debut + longueur);
+  osc.connect(gain).connect(audio.destination); osc.start(debut); osc.stop(debut + longueur + 0.05);
+}
+function sonner() {
+  if (!audio || audio.state !== "running") return;
+  const t = audio.currentTime;
+  [0, 0.35, 0.7].forEach((d, i) => bip(t + d, i === 2 ? 1175 : 880, 0.25));
+}
+function activerSon() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume().then(() => { sonActif = true; ecrire("son", "oui", localStorage); majBoutonsSon(); sonner(); });
+  } catch (e) { alert("Ce navigateur ne peut pas jouer l'alarme."); }
+}
+function majBoutonsSon() {
+  const pret = sonActif && audio && audio.state === "running";
+  $("bouton-son").classList.toggle("cache", !jeton || pret);
+  $("bandeau-son").classList.toggle("cache", pret);
+  if (alarmeEnCours && pret && !boucleSon) { sonner(); boucleSon = setInterval(sonner, 2500); }
+  if ((!alarmeEnCours || !pret) && boucleSon) { clearInterval(boucleSon); boucleSon = null; }
+}
+$("bouton-son").addEventListener("click", activerSon);
+$("bandeau-son").addEventListener("click", activerSon);
+
+// ---------- Connexion ----------
+$("connexion").addEventListener("submit", async (evt) => {
+  evt.preventDefault();
+  $("erreur-connexion").textContent = "";
+  try {
+    const r = await api("/api/v1/auth/connexion", { method: "POST",
+      body: JSON.stringify({ email: $("email").value, mot_de_passe: $("mdp").value }) });
+    jeton = r.jeton; ecrire("jeton", jeton, sessionStorage); $("mdp").value = "";
+    demarrer();
+  } catch (e) { $("erreur-connexion").textContent = e.message; }
+});
+$("bouton-deconnexion").addEventListener("click", async () => {
+  try { await api("/api/v1/auth/deconnexion", { method: "POST" }); } catch (e) { /* déjà expirée */ }
+  deconnecter();
+});
+function deconnecter() {
+  jeton = null; ecrire("jeton", null, sessionStorage); clearInterval(minuterie); minuterie = null;
+  telegramCharge = false; clearInterval(suiviTelegram); suiviTelegram = null; liaisons.clear();
+  whatsappCharge = false; suivisEssai.forEach((m) => clearInterval(m)); suivisEssai.clear();
+  alarmeEnCours = false; majBoutonsSon();
+  $("appli").classList.add("cache"); $("connexion").classList.remove("cache");
+  $("bouton-deconnexion").classList.add("cache"); $("moi").textContent = "";
+}
+
+// ---------- Affichage ----------
+// Un réfrigérateur : carte Température, carte Humidité (chacune avec son bouton de graphe) et carte Incident.
+function rangeeFrigo(f, moi, d) {
+  const sonde = f.sondes[0], test = f.virtuel;
+  const silence = sonde && sonde.silence_min !== null && f.excursions_en_cours.some((e) => e.type === "muet");
+  const ts = f.derniere_mesure ? f.derniere_mesure.ts : null;
+  const age = ts ? `<div class="age" data-ts="${echapper(ts)}"${test ? " data-test" : ""}></div>`
+    : `<div class="details">Aucune mesure reçue</div>`;
+  const capteur = sonde ? `Capteur ${echapper(sonde.device_id)} · ${test ? "virtuel" : silence
+    ? `<b style="color:var(--hors)">muet depuis ${duree(sonde.silence_min)}</b>`
+    : (sonde.dernier_rssi ? `signal ${sonde.dernier_rssi} dBm` : "en attente")}` : "";
+  const humidite = f.derniere_humidite === null ? "—" : `${Math.round(f.derniere_humidite)} %`;
+  return `<div class="frigo">
+    <h2 class="frigo-titre"><span>${echapper(f.nom)}</span>${test ? '<span class="etiquette test">TEST</span>' : ""}
+      <span class="etiquette ${f.etat}">${ETATS[f.etat] || f.etat}</span>${f.emplacement ? `<span class="details">${echapper(f.emplacement)}</span>` : ""}</h2>
+    <div class="trio">
+      <article class="tuile"><h3>Température</h3><div class="corps">
+        <div class="valeur ${f.etat}">${degres(f.derniere_temperature)}</div>${age}
+        <div class="details">Plage autorisée ${degres(f.t_min)} à ${degres(f.t_max)}</div>
+        <button type="button" class="principal bouton-graphe" data-graphe="temperature" data-frigo="${f.id}">Voir graphe température</button>
+      </div></article>
+      <article class="tuile"><h3>Humidité</h3><div class="corps">
+        <div class="valeur">${humidite}</div>${age}
+        <div class="details">${capteur}</div>
+        <button type="button" class="principal bouton-graphe" data-graphe="humidite" data-frigo="${f.id}">Voir graphe humidité</button>
+      </div></article>
+      ${tuileIncident(f, moi, d)}
+    </div></div>`;
+}
+
+function tuileIncident(f, moi, d) {
+  if (!f.excursions_en_cours.length) {
+    const dernier = (d.alertes || []).find((a) => a.refrigerateur_id === f.id && a.fin);
+    return `<article class="tuile incident"><h3>Incident</h3><div class="corps">
+      <div class="incident-etat ok">✔ Pas d'incident</div>
+      <div class="details">Compteur d'alertes : ${f.compteur}</div>
+      <div class="details">${dernier ? `Dernier incident : <a href="#archives">#${dernier.id} du ${heure(dernier.debut)}</a>
+        (${etatArchive(dernier).texte.toLowerCase()})` : "Aucun incident enregistré"}</div>
+      <div class="details">Aucun commentaire</div></div></article>`;
+  }
+  const blocs = f.excursions_en_cours.map((e) => {
+    const sansAck = !e.premier_ack_le, mien = e.acquittements.find((a) => a.utilisateur_id === moi.id);
+    const messages = e.acquittements.filter((a) => a.message).sort((a, b) => Date.parse(a.message_le) - Date.parse(b.message_le));
+    const dernierMot = messages[messages.length - 1];
+    const peut = moi.peut_acquitter && (!mien || !mien.message);
+    const ack = sansAck ? `<b style="color:var(--hors)">Personne n'a fait l'ACK</b> · niveau N${e.niveau_max}`
+      : `ACK : ${echapper(e.premier_ack_par)} à ${heure(e.premier_ack_le, false)}`;
+    const commentaire = dernierMot ? `Commentaire de ${echapper(dernierMot.utilisateur)} : « ${echapper(dernierMot.message.length > 160
+      ? dernierMot.message.slice(0, 160) + "…" : dernierMot.message)} »` : "Aucun commentaire";
+    return `<div class="incident-bloc">
+      <div class="incident-etat en-alerte">⚠ Incident #${e.id} : ${e.type === "muet" ? "capteur muet" : "hors plage"}</div>
+      <div class="details">Depuis <span data-debut="${echapper(e.debut)}"></span>${e.ticket ? ` · ticket ${echapper(e.ticket)}` : ""}</div>
+      ${e.type === "muet" ? "" : `<div class="details">Température max : <b>${degres(e.t_max_obs)}</b></div>
+      <div class="details">Compteur d'alertes : <b>${e.compteur_max}</b></div>`}
+      <div class="details">${ack}</div>
+      <div class="details">${commentaire}</div>
+      <div class="actions">${peut ? `<button type="button" class="${sansAck ? "danger" : "principal"}" data-ack="${e.id}">${mien ? "Écrire mon message" : "Faire l'ACK"}</button>` : ""}
+        ${e.ticket_id ? `<button type="button" data-ticket="${e.ticket_id}">Ouvrir le ticket</button>` : ""}</div>
+    </div>`;
+  }).join("");
+  return `<article class="tuile incident en-cours"><h3>Incident en cours</h3><div class="corps">${blocs}</div></article>`;
+}
+
+// État d'un incident dans les archives : badge de couleur avec son texte (jamais la couleur seule).
+function etatArchive(e) {
+  if (!e.fin) return e.premier_ack_le ? { texte: "En cours · ACK fait", classe: "orange" } : { texte: "En cours · sans ACK", classe: "rouge" };
+  if (e.ticket_statut === "cloture") return { texte: "Clôturé", classe: "vert" };
+  if (e.ticket_statut === "resolu") return { texte: "Résolu", classe: "vert" };
+  return { texte: "À compléter", classe: "orange" };
+}
+
+function afficher(d) {
+  donnees = d;
+  if (Number.isFinite(d.decalage_min)) decalageMin = d.decalage_min;
+  const horlogeServeur = Number.isFinite(d.horloge_ms) ? d.horloge_ms : Date.parse(d.maintenant);
+  if (Number.isFinite(horlogeServeur)) ecartHorloge = horlogeServeur - Date.now();
+  if (d.rythme) rythme = d.rythme;
+  const moi = d.utilisateur;
+  $("moi").textContent = moi.nom + (moi.niveau ? ` · N${moi.niveau}` : "") + (moi.roles.length ? ` · ${moi.roles.join(", ")}` : "");
+  const visibles = d.refrigerateurs.filter((f) => !f.virtuel || moi.roles.includes("admin"));
+  $("frigos").innerHTML = visibles.map((f) => rangeeFrigo(f, moi, d)).join("")
+    || '<section><p class="details" style="margin:0">Aucun réfrigérateur.</p></section>';
+  majAges();
+  majCourbes(d);
+  $("mesures").innerHTML = d.mesures.map((m) => `<tr><td>${heure(m.ts)}</td><td class="n">${degres(m.temperature_c)}</td>
+    <td class="couleur-${m.etat}">${ETATS[m.etat] || m.etat}</td><td>${echapper(m.refrigerateur)}</td>
+    <td class="n">${m.humidity_pct === null ? "—" : Math.round(m.humidity_pct) + " %"}</td><td>${m.seq}</td>
+    <td>${echapper(SOURCES[m.source] || m.source)}${m.differee ? " · différée" : ""}</td></tr>`).join("")
+    || '<tr><td colspan="7">Aucune mesure pour l\'instant.</td></tr>';
+  majDurees();
+  majArchives(d);
+  const enAlarme = d.refrigerateurs.flatMap((f) => f.excursions_en_cours.filter((e) => !e.test && !e.premier_ack_le).map((e) => f.nom));
+  alarmeEnCours = d.alarme;
+  $("bandeau").classList.toggle("visible", d.alarme);
+  $("bandeau-texte").textContent = d.alarme ? `ALERTE : ${[...new Set(enAlarme)].join(", ")} — personne n'a encore fait l'ACK.` : "";
+  $("verification").classList.toggle("cache", !moi.roles.includes("admin"));
+  if (moi.roles.includes("admin") && !telegramCharge) { telegramCharge = true; chargerTelegram(); }
+  if (moi.roles.includes("admin") && !whatsappCharge) { whatsappCharge = true; chargerWhatsapp(); }
+  $("maj").textContent = "dernière mise à jour " + heure(d.maintenant, false);
+  document.title = (d.alarme ? "⚠ ALERTE · " : "") + "Monitoring des réfrigérateurs";
+  majBoutonsSon();
+}
+
+// Durée des alertes en cours, mise à jour deux fois par seconde (horloge du serveur).
+function majDurees() {
+  for (const el of document.querySelectorAll("[data-debut]")) {
+    el.textContent = dureeJhms((Date.now() + ecartHorloge - Date.parse(el.dataset.debut)) / 1000);
+  }
+}
+setInterval(majDurees, 500);
+
+// Âge de la dernière valeur (« il y a 2 min »), mis à jour toutes les 10 s, même si le serveur ne répond plus.
+function majAges() {
+  for (const el of document.querySelectorAll(".age[data-ts]")) {
+    const minutes = Math.max(0, Math.floor((Date.now() + ecartHorloge - Date.parse(el.dataset.ts)) / 60000));
+    let texte = minutes < 1 ? "à l'instant" : "il y a " + duree(minutes), classe = "";
+    if (!("test" in el.dataset)) {
+      if (minutes >= rythme.delai_muet_min) { texte += " · capteur muet"; classe = "muet"; }
+      else if (minutes > rythme.intervalle_releve_min + 5) { texte += " · en retard"; classe = "retard"; }
+    }
+    el.textContent = texte;
+    el.className = "age" + (classe ? " " + classe : "");
+  }
+}
+setInterval(majAges, 10000);
+
+async function rafraichir() {
+  try { afficher(await api("/api/v1/tableau")); }
+  catch (e) { $("maj").textContent = "connexion au serveur perdue (" + e.message + ")"; }
+}
+
+function demarrer() {
+  $("connexion").classList.add("cache"); $("appli").classList.remove("cache");
+  $("bouton-deconnexion").classList.remove("cache");
+  rafraichir(); clearInterval(minuterie); minuterie = setInterval(rafraichir, 15000);
+}
+
+// ---------- ACK, graphe et ticket depuis les cartes ----------
+$("frigos").addEventListener("click", (evt) => {
+  const graphe = evt.target.closest("[data-graphe]"), ticket = evt.target.closest("[data-ticket]");
+  if (graphe) { ouvrirGraphe(Number(graphe.dataset.frigo), graphe.dataset.graphe); return; }
+  if (ticket) { ouvrirTicket(Number(ticket.dataset.ticket)); return; }
+  const bouton = evt.target.closest("[data-ack]");
+  if (!bouton || !donnees) return;
+  const id = Number(bouton.dataset.ack);
+  const f = donnees.refrigerateurs.find((x) => x.excursions_en_cours.some((e) => e.id === id));
+  const e = f.excursions_en_cours.find((x) => x.id === id);
+  excursionAck = id;
+  $("ack-titre").textContent = `ACK — ${f.nom}`;
+  $("ack-details").textContent = `${e.type === "muet" ? "Capteur muet" : "Hors plage"} depuis ${duree(e.duree_min)} · ticket ${e.ticket}`;
+  $("ack-message").value = ""; $("ack-erreur").textContent = "";
+  $("dialogue-ack").showModal(); $("ack-message").focus();
+});
+$("ack-annuler").addEventListener("click", () => $("dialogue-ack").close());
+$("formulaire-ack").addEventListener("submit", async (evt) => {
+  evt.preventDefault();
+  const message = $("ack-message").value.trim();
+  if (!message) { $("ack-erreur").textContent = "Écrivez ce que vous avez constaté ou fait."; return; }
+  $("ack-valider").disabled = true;
+  try {
+    await api(`/api/v1/excursions/${excursionAck}/ack`, { method: "POST", body: JSON.stringify({ message }) });
+    $("dialogue-ack").close(); rafraichir();
+  } catch (e) { $("ack-erreur").textContent = e.message; }
+  finally { $("ack-valider").disabled = false; }
+});
+
+// ---------- Messages courts ----------
+let minuterieMessage = null;
+function afficherMessage(texte, erreur = false) {
+  const m = $("message");
+  m.textContent = texte; m.classList.toggle("erreur-message", erreur); m.classList.remove("cache");
+  clearTimeout(minuterieMessage); minuterieMessage = setTimeout(() => m.classList.add("cache"), erreur ? 8000 : 4000);
+}
+
+// ---------- Rapports (le jeton de session doit accompagner la demande) ----------
+async function telecharger(chemin, nomParDefaut, bouton) {
+  bouton.disabled = true;
+  try {
+    const r = await fetch(chemin, { headers: { Authorization: "Bearer " + jeton } });
+    if (r.status === 401) { deconnecter(); return; }
+    if (!r.ok) {
+      const corps = await r.json().catch(() => ({}));
+      throw new Error(typeof corps.detail === "string" ? corps.detail : "Erreur " + r.status);
+    }
+    const nom = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || nomParDefaut;
+    const url = URL.createObjectURL(await r.blob());
+    const lien = document.createElement("a");
+    lien.href = url; lien.download = nom; document.body.appendChild(lien); lien.click(); lien.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    afficherMessage(`Téléchargé : ${nom}`);
+  } catch (e) { afficherMessage(e.message, true); }
+  finally { bouton.disabled = false; }
+}
+$("vue-archives").addEventListener("click", (evt) => {
+  const bouton = evt.target.closest("[data-rapport]");
+  if (!bouton || !archives.frigo) return;
+  const id = archives.frigo;
+  if (bouton.dataset.rapport === "pdf") telecharger(`/api/v1/rapports/audit.pdf?refrigerateur_id=${id}`, "rapport.pdf", bouton);
+  else telecharger(`/api/v1/rapports/mesures.csv?refrigerateur_id=${id}`, "mesures.csv", bouton);
+});
+
+// ---------- Tickets ----------
+let ticketOuvert = null;
+const CHAMPS_TICKET = { cause: "ticket-cause", impact_reactifs: "ticket-impact", lots: "ticket-lots",
+  actions_immediates: "ticket-actions", action_corrective: "ticket-corrective" };
+const boutonStatut = (statut, texte, principal = true) =>
+  `<button type="button" class="${principal ? "principal" : ""}" data-statut="${statut}">${texte}</button>`;
+
+// ---------- Archives des incidents (vue « #archives », avec retour au tableau de bord) ----------
+const archives = { frigo: null, enCours: false };
+function afficherVue() {
+  const vueArchives = location.hash === "#archives";
+  $("vue-tableau").classList.toggle("cache", vueArchives);
+  $("vue-archives").classList.toggle("cache", !vueArchives);
+  window.scrollTo(0, 0);
+  if (vueArchives && donnees) chargerArchives();
+}
+window.addEventListener("hashchange", afficherVue);
+
+function majArchives(d) {  // à chaque rafraîchissement : liste des réfrigérateurs, et la page si elle est affichée
+  const reels = d.refrigerateurs.filter((f) => !f.virtuel), choix = $("archives-frigo"), ids = reels.map((f) => f.id).join(",");
+  if (choix.dataset.ids !== ids) {
+    choix.replaceChildren(...reels.map((f) => { const o = document.createElement("option"); o.value = f.id; o.textContent = f.nom; return o; }));
+    choix.dataset.ids = ids;
+  }
+  choix.classList.toggle("cache", reels.length < 2);
+  if (!reels.some((f) => f.id === archives.frigo)) archives.frigo = reels.length ? reels[0].id : null;
+  choix.value = String(archives.frigo);
+  if (location.hash === "#archives") chargerArchives();
+}
+
+async function chargerArchives() {
+  if (archives.enCours || !archives.frigo) return;
+  archives.enCours = true;
+  try {
+    const r = await api(`/api/v1/incidents?refrigerateur_id=${archives.frigo}`);
+    $("archives-resume").textContent = r.total
+      ? `${r.total} incident${r.total > 1 ? "s" : ""}${r.total > r.incidents.length ? ` (les ${r.incidents.length} plus récents)` : ""}`
+        + " · cliquez sur une ligne pour ouvrir son ticket" : "Aucun incident pour l'instant.";
+    $("archives").innerHTML = r.incidents.map((e) => {
+      const etat = etatArchive(e), duree = e.fin ? dureeJhms((Date.parse(e.fin) - Date.parse(e.debut)) / 1000) : "";
+      const ouvrir = e.ticket_id ? ` class="cliquable" data-ticket="${e.ticket_id}" title="Ouvrir le ticket ${echapper(e.ticket)}"` : "";
+      return `<tr${ouvrir}><td data-label="ID">#${e.id}</td>
+        <td data-label="Date début">${dateHeure(e.debut)}</td><td data-label="Date fin">${e.fin ? dateHeure(e.fin) : "en cours"}</td>
+        <td data-label="Durée"${e.fin ? "" : ` data-debut="${echapper(e.debut)}"`}>${duree}</td>
+        <td class="n" data-label="Compteur d'alertes">${e.type === "muet" ? "—" : e.compteur}</td>
+        <td class="n" data-label="Temp. max (°C)">${e.t_max === null ? "—" : e.t_max.toFixed(1).replace(".", ",")}</td>
+        <td data-label="État">${e.type === "muet" ? '<span class="badge gris">Capteur muet</span> ' : ""}<span class="badge ${etat.classe}">${etat.texte}</span>${e.critique ? ' <span class="badge rouge">Critique</span>' : ""}</td></tr>`;
+    }).join("") || `<tr><td colspan="7">Aucun incident pour l'instant.</td></tr>`;
+    majDurees();
+  } catch (e) { $("archives-resume").textContent = e.message; }
+  finally { archives.enCours = false; }
+}
+$("archives-frigo").addEventListener("change", (e) => { archives.frigo = Number(e.target.value); chargerArchives(); });
+$("archives").addEventListener("click", (evt) => {
+  const ligne = evt.target.closest("[data-ticket]");
+  if (ligne) ouvrirTicket(Number(ligne.dataset.ticket));
+});
+
+async function ouvrirTicket(id) {
+  try {
+    const t = await api(`/api/v1/tickets/${id}`);
+    const e = t.excursion_id ? await api(`/api/v1/excursions/${t.excursion_id}`) : null;
+    ticketOuvert = t;
+    remplirTicket(t, e);
+    if (!$("dialogue-ticket").open) $("dialogue-ticket").showModal();
+  } catch (err) { afficherMessage(err.message, true); }
+}
+
+function remplirTicket(t, e) {
+  const moi = donnees.utilisateur;
+  $("ticket-erreur").textContent = "";
+  $("ticket-titre").textContent = `${t.numero} — ${t.titre}`;
+  $("ticket-infos").innerHTML = `Statut : <b>${STATUTS[t.statut] || t.statut}</b> · priorité ${echapper(t.priorite)}`
+    + `${t.test ? " · test" : ""} · ouvert le ${heure(t.cree_le)}`
+    + (t.cloture_le ? ` · clôturé le ${heure(t.cloture_le)} par ${echapper(t.cloture_par)}` : "");
+  if (e) {
+    const quoi = e.type === "muet" ? "Capteur muet" : "Hors plage";
+    const periode = `${quoi} du ${heure(e.debut)} ${e.fin ? "au " + heure(e.fin) : "(toujours en cours)"} · ${duree(e.duree_min)}`;
+    const extreme = e.extreme === null || e.extreme === undefined ? "" : ` · extrême ${degres(e.extreme)}`;
+    const acks = e.acquittements.map((a) => `ACK de ${echapper(a.utilisateur)} à ${heure(a.ack_le)} (${echapper(a.canal)})`
+      + (a.message ? ` : « ${echapper(a.message)} »` : " : message pas encore écrit")).join("<br>");
+    $("ticket-excursion").innerHTML = periode + extreme + "<br>" + (acks || "Aucun ACK");
+  } else $("ticket-excursion").textContent = "";
+  for (const [champ, id] of Object.entries(CHAMPS_TICKET)) $(id).value = t[champ] || (champ === "impact_reactifs" ? "a_evaluer" : "");
+  $("ticket-commentaire").value = "";
+  $("ticket-commentaires").innerHTML = t.commentaires.map((c) =>
+    `${heure(c.cree_le)} · ${echapper(c.auteur)} : ${echapper(c.texte)}`).join("<br>");
+  const modifiable = moi.peut_acquitter && t.statut !== "cloture";
+  Object.values(CHAMPS_TICKET).forEach((id) => { $(id).disabled = !modifiable; });
+  $("ticket-commentaire").disabled = !moi.peut_acquitter;
+  const boutons = ['<button type="button" data-action="fermer">Fermer</button>'];
+  if (moi.peut_acquitter) boutons.push('<button type="button" data-action="enregistrer">Enregistrer</button>');
+  let aide = "";
+  if (modifiable) {
+    if (t.statut === "ouvert" || t.statut === "acquitte") boutons.push(boutonStatut("en_traitement", "Passer en traitement"));
+    if (t.statut === "en_traitement") {
+      boutons.push(boutonStatut("resolu", "Résoudre"));
+      aide = "Pour résoudre : excursion terminée, cause écrite et décision sur les réactifs prise.";
+    }
+    if (t.statut === "resolu") {
+      boutons.push(boutonStatut("en_traitement", "Rouvrir", false));
+      if (moi.peut_cloturer) boutons.push(boutonStatut("cloture", "Clôturer"));
+      aide = moi.peut_cloturer ? "La clôture demande une action corrective." : "La clôture est faite par N2, N3 ou la qualité.";
+    }
+  }
+  $("ticket-aide").textContent = aide;
+  $("ticket-boutons").innerHTML = boutons.join("");
+}
+
+async function enregistrerTicket() {
+  const t = ticketOuvert, moi = donnees.utilisateur;
+  if (moi.peut_acquitter && t.statut !== "cloture") {
+    const changements = {};
+    for (const [champ, id] of Object.entries(CHAMPS_TICKET)) {
+      if ((t[champ] || (champ === "impact_reactifs" ? "a_evaluer" : "")) !== $(id).value) changements[champ] = $(id).value;
+    }
+    if (Object.keys(changements).length) {
+      await api(`/api/v1/tickets/${t.id}`, { method: "PATCH", body: JSON.stringify(changements) });
+    }
+  }
+  const commentaire = $("ticket-commentaire").value.trim();
+  if (commentaire) {
+    await api(`/api/v1/tickets/${t.id}/commentaires`, { method: "POST", body: JSON.stringify({ texte: commentaire }) });
+  }
+}
+
+$("ticket-boutons").addEventListener("click", async (evt) => {
+  const bouton = evt.target.closest("button");
+  if (!bouton || !ticketOuvert) return;
+  if (bouton.dataset.action === "fermer") { $("dialogue-ticket").close(); return; }
+  $("ticket-erreur").textContent = "";
+  bouton.disabled = true;
+  try {
+    await enregistrerTicket();
+    const statut = bouton.dataset.statut;
+    if (statut) {
+      await api(`/api/v1/tickets/${ticketOuvert.id}/statut`, { method: "POST", body: JSON.stringify({ statut }) });
+    }
+    if (statut === "cloture") {
+      $("dialogue-ticket").close();
+      afficherMessage(`Ticket ${ticketOuvert.numero} clôturé.`);
+    } else {
+      await ouvrirTicket(ticketOuvert.id);
+      afficherMessage(statut ? `Ticket ${ticketOuvert.numero} : ${STATUTS[statut]}.` : "Enregistré.");
+    }
+    rafraichir();
+  } catch (e) { $("ticket-erreur").textContent = e.message; }
+  finally { bouton.disabled = false; }
+});
+
+// ---------- Vérification du système (administrateur) ----------
+const ICONES = { ok: "✔", attention: "⚠", erreur: "✘" };
+$("bouton-verifier").addEventListener("click", async () => {
+  const bouton = $("bouton-verifier");
+  bouton.disabled = true; bouton.textContent = "Vérification en cours…";
+  $("verif-resume").textContent = "Contrôles, puis un message de test à chaque personne (jusqu'à 20 s)…";
+  $("verif-liste").innerHTML = "";
+  try {
+    const r = await api("/api/v1/admin/verification", { method: "POST" });
+    const { ok, attention, erreur } = r.resume;
+    $("verif-resume").innerHTML = (erreur
+      ? `<b class="icone-erreur">✘ ${erreur} erreur${erreur > 1 ? "s" : ""}</b>`
+      : '<b class="icone-ok">✔ Aucune erreur</b>')
+      + ` · ${ok} contrôle${ok > 1 ? "s" : ""} OK · ${attention} point${attention > 1 ? "s" : ""} à revoir · ${heure(r.heure)}`
+      + "<br>Vérifiez aussi que le message « Vérification du système » est arrivé sur chaque téléphone.";
+    $("verif-liste").innerHTML = r.controles.map((c) => `<li class="${c.etat}"><span class="icone">${ICONES[c.etat]}</span>`
+      + `<span><b>${echapper(c.nom)}</b><br><span class="details">${echapper(c.detail)}</span></span></li>`).join("");
+    // Les QR codes sont des images SVG produites par le serveur (aucun texte saisi par un utilisateur dedans).
+    $("verif-equipe").innerHTML = r.equipe.map((m) => `<div class="membre"><b>${echapper(m.nom)}</b>`
+      + `<div class="details">${m.niveau ? "N" + m.niveau : ""}${m.roles.length ? " · " + echapper(m.roles.join(", ")) : ""}</div>`
+      + (m.qr_svg ? `${m.qr_svg}<div class="details">Sujet : <code>${echapper(m.ntfy_sujet)}</code></div>`
+        : '<div class="details">Pas de sujet ntfy</div>') + "</div>").join("");
+    $("verif-equipe-bloc").classList.toggle("cache", !r.equipe.length);
+    chargerTelegram(); chargerWhatsapp();
+  } catch (e) { $("verif-resume").textContent = e.message; }
+  finally { bouton.disabled = false; bouton.textContent = "Tout vérifier"; }
+});
+
+let testEnCours = null, suiviTest = null;
+$("bouton-test-alarme").addEventListener("click", async () => {
+  $("bouton-test-alarme").disabled = true;
+  $("test-alarme").classList.remove("cache"); $("test-conclusion").classList.add("cache");
+  $("test-etapes").innerHTML = "<li>Envoi de l'alerte [TEST]…</li>";
+  try {
+    const s = await api("/api/v1/admin/verification/test-alarme", { method: "POST" });
+    testEnCours = { id: s.excursion_id, debut: Date.now() };
+    afficherTest(s);
+    $("bouton-arreter-test").classList.remove("cache");
+    clearInterval(suiviTest); suiviTest = setInterval(suivreTest, 2000);
+  } catch (e) {
+    $("test-etapes").innerHTML = `<li class="icone-erreur">${echapper(e.message)}</li>`;
+    $("bouton-test-alarme").disabled = false;
+  }
+});
+$("bouton-arreter-test").addEventListener("click", () => finirTest());
+
+async function suivreTest() {
+  if (!testEnCours) return;
+  try {
+    const s = await api(`/api/v1/admin/verification/test-alarme/${testEnCours.id}`);
+    afficherTest(s);
+    if (s.ack || Date.now() - testEnCours.debut > 5 * 60000) await finirTest();
+  } catch (e) { /* nouvel essai au prochain tour */ }
+}
+
+async function finirTest() {
+  if (!testEnCours) return;
+  clearInterval(suiviTest); suiviTest = null;
+  const id = testEnCours.id;
+  testEnCours = null;
+  $("bouton-arreter-test").classList.add("cache");
+  try { afficherTest(await api(`/api/v1/admin/verification/test-alarme/${id}/terminer`, { method: "POST" }), true); }
+  catch (e) { $("test-conclusion").textContent = e.message; $("test-conclusion").classList.remove("cache"); }
+  $("bouton-test-alarme").disabled = false;
+  rafraichir();
+}
+
+function afficherTest(s, fini = false) {
+  const etat = (n) => n.statut === "envoye" ? '<span class="icone-ok">✔ envoyée</span>'
+    : n.statut === "a_envoyer" ? "… en cours d'envoi" : `<span class="icone-erreur">✘ ${echapper(n.erreur || n.statut)}</span>`;
+  const alertes = s.envois.filter((n) => n.type === "alerte")
+    .map((n) => `${echapper(n.utilisateur)}${n.niveau ? " · N" + n.niveau : ""}, ${echapper(n.canal)} : ${etat(n)}`);
+  const ecoule = testEnCours ? Math.round((Date.now() - testEnCours.debut) / 1000) : 0;
+  const ack = s.ack
+    ? `<span class="icone-ok">✔</span> ACK reçu de <b>${echapper(s.ack.par)}</b> (${echapper(s.ack.canal)})${s.ack.delai_s !== null ? " en " + s.ack.delai_s + " s" : ""}`
+    : fini ? `<span class="icone-erreur">✘</span> Aucun appui sur « J'ai vu » reçu`
+      : `⏳ Appuyez sur <b>« J'ai vu »</b> sous l'alerte [TEST], sur l'un des téléphones… (${ecoule} s)`;
+  const etapes = [`Alerte [TEST] envoyée (FRIGO-TEST, escalade jusqu'à N${s.niveau_max}) :<br>${alertes.join("<br>") || "aucun destinataire"}`, ack];
+  if (fini) etapes.push(s.en_cours ? "Le test est resté ouvert." : '<span class="icone-ok">✔</span> Retour à la normale envoyé, ticket de test clôturé.');
+  $("test-etapes").innerHTML = etapes.map((e) => `<li>${e}</li>`).join("");
+  if (fini) {
+    const c = $("test-conclusion");
+    c.classList.remove("cache", "reussi", "echoue");
+    c.classList.add(s.reussi ? "reussi" : "echoue");
+    c.textContent = s.reussi
+      ? "Test d'alarme réussi : alertes, escalade N1 → N3 et bouton « J'ai vu » fonctionnent. Résultat noté dans le journal d'audit."
+      : "Test d'alarme non concluant : aucun « J'ai vu » reçu. Vérifiez l'abonnement ntfy des téléphones et la connexion Internet du PC, puis recommencez.";
+  }
+}
+
+// ---------- Telegram : relier le compte de chaque personne (administrateur) ----------
+let telegram = null, telegramCharge = false, suiviTelegram = null;
+const liaisons = new Map();  // personnes en train de relier leur compte : id → { nom, fin }
+async function chargerTelegram() {
+  try { afficherTelegram(await api("/api/v1/admin/telegram")); }
+  catch (e) { $("telegram-etat").textContent = e.message; }
+}
+function afficherTelegram(t) {
+  telegram = t;
+  if (!t.configure) {
+    $("telegram-etat").textContent = "Telegram n'est pas configuré : créez un bot avec @BotFather, mettez son jeton "
+      + "dans TELEGRAM_JETON (fichier .env), puis redémarrez le serveur (LISEZMOI, section 9).";
+    $("telegram-personnes").innerHTML = "";
+    return;
+  }
+  const enCours = {};  // les QR codes affichés restent en place pendant la mise à jour de la liste
+  for (const id of liaisons.keys()) { const el = $(`tg-code-${id}`); if (el) enCours[id] = el.innerHTML; }
+  const relies = t.personnes.filter((p) => p.relie).length, s = relies > 1 ? "s" : "";
+  $("telegram-etat").innerHTML = (t.bot ? `Bot <b>@${echapper(t.bot)}</b>`
+    : `<span class="icone-erreur">✘ Bot injoignable : jeton faux (TELEGRAM_JETON) ou pas d'Internet</span>`)
+    + ` · ${relies} personne${s} reliée${s} sur ${t.personnes.length}`
+    + (t.alertes_personnelles ? " · les alertes arrivent aussi dans Telegram" : "");
+  $("telegram-personnes").innerHTML = t.personnes.map((p) => `<li class="${p.relie ? "ok" : ""}">`
+    + `<span class="icone">${p.relie ? "✔" : "·"}</span><span><b>${echapper(p.nom)}</b>${p.niveau ? " · N" + p.niveau : ""}`
+    + ` — ${p.relie ? "Telegram relié" : "pas encore relié"}`
+    + (p.relie ? `<button type="button" data-delier-tg="${p.id}">Délier</button>`
+      : `<button type="button" data-relier-tg="${p.id}">Relier</button>`)
+    + `<div class="tg-code" id="tg-code-${p.id}"></div></span></li>`).join("")
+    || `<li><span class="icone">·</span><span>Personne dans l'équipe N1/N2/N3 pour l'instant.</span></li>`;
+  for (const [id, contenu] of Object.entries(enCours)) { const el = $(`tg-code-${id}`); if (el) el.innerHTML = contenu; }
+}
+
+$("telegram-personnes").addEventListener("click", async (evt) => {
+  const relier = evt.target.closest("[data-relier-tg]"), delier = evt.target.closest("[data-delier-tg]");
+  if (relier) {
+    const id = Number(relier.dataset.relierTg), nom = telegram.personnes.find((p) => p.id === id).nom;
+    relier.disabled = true;
+    try {
+      const r = await api(`/api/v1/admin/utilisateurs/${id}/telegram`, { method: "POST" });
+      // Le QR code est une image SVG produite par le serveur (aucun texte saisi par un utilisateur dedans).
+      $(`tg-code-${id}`).innerHTML = (r.lien
+        ? `<div class="details">${echapper(nom)} scanne ce code avec son téléphone (ou touche le lien), puis appuie sur `
+          + `« Démarrer » dans Telegram. Code valable ${r.valable_min} min.</div><span class="qr-lien">${r.qr_svg}`
+          + `<a href="${echapper(r.lien)}" target="_blank" rel="noopener">${echapper(r.lien)}</a></span>`
+        : `<div class="details">Dans Telegram, ${echapper(nom)} ouvre le bot et lui envoie : `
+          + `<code>/start ${echapper(r.code)}</code> (code valable ${r.valable_min} min).</div>`)
+        + `<div class="details" id="tg-attente-${id}">⏳ En attente de ${echapper(nom)}…</div>`;
+      liaisons.set(id, { nom, fin: Date.now() + r.valable_min * 60000 });
+      suivreLiaisons();
+    } catch (e) { afficherMessage(e.message, true); }
+    finally { relier.disabled = false; }
+  }
+  if (delier) {
+    const id = Number(delier.dataset.delierTg), nom = telegram.personnes.find((p) => p.id === id).nom;
+    if (!confirm(`Délier le compte Telegram de ${nom} ? Le bot ne lui enverra plus rien.`)) return;
+    try {
+      await api(`/api/v1/admin/utilisateurs/${id}`, { method: "PATCH", body: JSON.stringify({ delier_telegram: true }) });
+      afficherMessage(`Telegram délié pour ${nom}.`);
+      chargerTelegram();
+    } catch (e) { afficherMessage(e.message, true); }
+  }
+});
+
+function suivreLiaisons() {
+  if (suiviTelegram) return;
+  suiviTelegram = setInterval(async () => {
+    for (const [id, l] of liaisons) {
+      if (Date.now() > l.fin) {
+        liaisons.delete(id);
+        const el = $(`tg-code-${id}`);
+        if (el) el.innerHTML = `<div class="details">Code expiré : cliquez de nouveau sur « Relier ».</div>`;
+      }
+    }
+    if (!liaisons.size) { clearInterval(suiviTelegram); suiviTelegram = null; return; }
+    try {
+      const t = await api("/api/v1/admin/telegram");
+      const faits = t.personnes.filter((p) => p.relie && liaisons.has(p.id));
+      faits.forEach((p) => liaisons.delete(p.id));
+      if (faits.length) {
+        afficherTelegram(t);
+        afficherMessage(`Telegram relié pour ${faits.map((p) => p.nom).join(", ")} : le bot lui a répondu.`);
+      }
+    } catch (e) { /* nouvel essai au prochain tour */ }
+  }, 3000);
+}
+
+// ---------- WhatsApp et appels d'alerte (CallMeBot, administrateur) ----------
+let whatsapp = null, whatsappCharge = false;
+const suivisEssai = new Map();  // personne → minuterie du suivi de son dernier essai
+const NUMERO = /^\+[1-9]\d{7,14}$/, CLE = /^[A-Za-z0-9]{3,32}$/, COMPTE = /^(@[A-Za-z0-9_]{4,32}|\+[1-9]\d{7,14})$/;
+// Espaces insécables du français : « : » et « » » ne commencent jamais une ligne sur le téléphone.
+const insecables = (html) => html.replace(/ ([:;!?»])/g, "&nbsp;$1").replace(/« /g, "«&nbsp;");
+
+function normaliserNumero(texte) {
+  let n = texte.trim().replace(/[\s.\-()\/]/g, "");
+  if (n.startsWith("00")) n = "+" + n.slice(2);
+  if (/^212\d{9}$/.test(n)) n = "+" + n;
+  if (/^0[5-7]\d{8}$/.test(n)) n = "+212" + n.slice(1);  // numéro marocain écrit sans l'indicatif : 06…, 07…
+  return n;
+}
+function normaliserCompte(texte) {
+  const t = texte.trim().replace(/^(https?:\/\/)?t\.me\//, "");
+  if (/^[+0-9][0-9\s.\-()]*$/.test(t)) return normaliserNumero(t);
+  return t && !t.startsWith("@") ? "@" + t : t;
+}
+
+async function chargerWhatsapp() {
+  try { afficherWhatsapp(await api("/api/v1/admin/whatsapp")); }
+  catch (e) { $("whatsapp-etat").textContent = e.message; }
+}
+function afficherWhatsapp(w) {
+  whatsapp = w;
+  // Formulaires ouverts (avec ce qui est déjà tapé) et suivis d'essai restent en place pendant la mise à jour.
+  const gardes = [...document.querySelectorAll("#whatsapp-personnes .wa-zone, #whatsapp-personnes .wa-suivi")]
+    .filter((el) => el.childNodes.length);
+  const relies = w.personnes.filter((p) => p.whatsapp_relie).length;
+  const responsables = w.personnes.filter((p) => w.niveaux_appel.includes(p.niveau));
+  const appeles = responsables.filter((p) => p.appel_compte).length;
+  $("whatsapp-etat").textContent = `${relies} personne${relies > 1 ? "s" : ""} sur ${w.personnes.length} reçoi`
+    + `${relies > 1 ? "vent" : "t"} WhatsApp · appels d'alerte réglés pour ${appeles} sur ${responsables.length} `
+    + `(${w.niveaux_appel.map((n) => "N" + n).join(" et ")})`;
+  $("whatsapp-personnes").innerHTML = insecables(w.personnes.map((p) => {
+    const appelPrevu = w.niveaux_appel.includes(p.niveau), complet = p.whatsapp_relie && (!appelPrevu || p.appel_compte);
+    const wa = p.whatsapp_relie
+      ? `WhatsApp : ${echapper(p.whatsapp_numero)}<button type="button" data-wa="essai" data-id="${p.id}">Essai</button>`
+        + `<button type="button" data-wa="delier" data-id="${p.id}">Délier</button>`
+      : `WhatsApp : pas encore relié<button type="button" data-wa="relier" data-id="${p.id}">Relier</button>`;
+    const appel = !appelPrevu ? `<span class="details">Appel d'alerte : seulement pour N2 et N3</span>`
+      : p.appel_compte
+        ? `Appel d'alerte : ${echapper(p.appel_compte)}<button type="button" data-wa="essai-appel" data-id="${p.id}">`
+          + `Appel d'essai</button><button type="button" data-wa="retirer-appel" data-id="${p.id}">Retirer</button>`
+        : `Appel d'alerte : pas encore réglé<button type="button" data-wa="regler-appel" data-id="${p.id}">Régler</button>`;
+    return `<li class="${complet ? "ok" : ""}"><span class="icone">${complet ? "✔" : "·"}</span><span>`
+      + `<b>${echapper(p.nom)}</b>${p.niveau ? " · N" + p.niveau : ""}`
+      + `<div class="wa-ligne">${wa}</div><div class="wa-ligne">${appel}</div>`
+      + `<div class="wa-suivi" id="wa-suivi-${p.id}" role="status"></div>`
+      + `<div class="wa-zone" id="wa-zone-${p.id}"></div></span></li>`;
+  }).join("")) || `<li><span class="icone">·</span><span>Personne dans l'équipe N1/N2/N3 pour l'instant.</span></li>`;
+  for (const ancien of gardes) { const neuf = $(ancien.id); if (neuf) neuf.replaceWith(ancien); }
+}
+
+function personneWa(id) { return whatsapp.personnes.find((p) => p.id === id); }
+// Les QR codes sont des images SVG produites par le serveur (aucun texte saisi par un utilisateur dedans).
+function formulaireWhatsapp(p) {
+  return insecables(`<form data-form="whatsapp" data-id="${p.id}"><ol class="etapes">`
+    + `<li>Sur le téléphone de <b>${echapper(p.nom)}</b>, scannez ce code (ou touchez le lien) : WhatsApp s'ouvre sur `
+    + `CallMeBot (${echapper(whatsapp.numero_callmebot)}) avec le message « ${echapper(whatsapp.message_activation)} » `
+    + `déjà écrit. Envoyez-le tel quel.<span class="qr-lien">${whatsapp.qr_activation}`
+    + `<a href="${echapper(whatsapp.lien_activation)}" target="_blank" rel="noopener">Ouvrir WhatsApp</a></span></li>`
+    + `<li>CallMeBot répond sur WhatsApp, en général en moins de 2 minutes : « … Your APIKEY is 123456 ». `
+    + `Sans réponse : vérifiez sur <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" `
+    + `target="_blank" rel="noopener">callmebot.com</a> que le numéro est toujours le même (CallMeBot en `
+    + `change parfois, voir le LISEZMOI), sinon réessayez le lendemain.</li>`
+    + `<li>Recopiez ici son numéro WhatsApp et la clé reçue :<div class="champs">`
+    + `<label>Numéro WhatsApp<input name="numero" inputmode="tel" autocomplete="off" placeholder="+212 6 12 34 56 78" `
+    + `value="${echapper(p.whatsapp_numero || "")}"></label>`
+    + `<label>Clé reçue (APIKEY)<input name="cle" autocomplete="off" placeholder="123456"></label></div></li></ol>`
+    + `<div class="ligne gauche" style="margin-top:10px"><button class="principal" type="submit">Enregistrer et envoyer `
+    + `un essai</button><button type="button" data-wa="fermer" data-id="${p.id}">Annuler</button></div>`
+    + `<div class="erreur" data-erreur role="alert"></div></form>`);
+}
+function formulaireAppel(p) {
+  return insecables(`<form data-form="appel" data-id="${p.id}"><ol class="etapes">`
+    + `<li>Sur le téléphone de <b>${echapper(p.nom)}</b>, dans Telegram : ouvrez ${echapper(whatsapp.bot_appels)} `
+    + `(scannez ce code ou touchez le lien) et appuyez sur « Démarrer ». Cela autorise CallMeBot à l'appeler, `
+    + `une fois pour toutes.<span class="qr-lien">${whatsapp.qr_appels}`
+    + `<a href="${echapper(whatsapp.lien_appels)}" target="_blank" rel="noopener">${echapper(whatsapp.lien_appels)}</a>`
+    + `</span></li>`
+    + `<li>Indiquez son nom d'utilisateur Telegram (Telegram → Paramètres) ou, à défaut, son numéro :`
+    + `<label>Compte Telegram à appeler<input name="compte" autocomplete="off" placeholder="@nom_utilisateur"></label></li>`
+    + `</ol><div class="ligne gauche" style="margin-top:10px"><button class="principal" type="submit">Enregistrer et `
+    + `appeler pour essayer</button><button type="button" data-wa="fermer" data-id="${p.id}">Annuler</button></div>`
+    + `<div class="erreur" data-erreur role="alert"></div></form>`);
+}
+
+$("whatsapp-personnes").addEventListener("click", async (evt) => {
+  const bouton = evt.target.closest("[data-wa]");
+  if (!bouton) return;
+  const id = Number(bouton.dataset.id), p = personneWa(id), action = bouton.dataset.wa, zone = $(`wa-zone-${id}`);
+  if (!p) return;
+  if (action === "fermer") { zone.innerHTML = ""; return; }
+  if (action === "relier" || action === "regler-appel") {
+    zone.innerHTML = action === "relier" ? formulaireWhatsapp(p) : formulaireAppel(p);
+    zone.querySelector("input:not([value]), input[value='']")?.focus();
+    return;
+  }
+  if (action === "delier" || action === "retirer-appel") {
+    const quoi = action === "delier" ? "le WhatsApp" : "l'appel d'alerte";
+    if (!confirm(`Retirer ${quoi} de ${p.nom} ? ${action === "delier" ? "Plus aucun message WhatsApp ne lui sera envoyé."
+      : "Il ne sera plus appelé en cas d'alerte (ntfy continue de sonner)."}`)) return;
+    bouton.disabled = true;
+    try {
+      await api(`/api/v1/admin/utilisateurs/${id}`, { method: "PATCH", body: JSON.stringify(
+        action === "delier" ? { whatsapp_numero: "", whatsapp_cle: "" } : { appel_compte: "" }) });
+      afficherMessage(action === "delier" ? `WhatsApp délié pour ${p.nom}.` : `Appel d'alerte retiré pour ${p.nom}.`);
+      $(`wa-suivi-${id}`).textContent = "";
+      await chargerWhatsapp();
+    } catch (e) { afficherMessage(e.message, true); bouton.disabled = false; }
+    return;
+  }
+  bouton.disabled = true;  // essai WhatsApp ou appel d'essai
+  try { await lancerEssai(p, action === "essai" ? "whatsapp" : "appel"); }
+  catch (e) { afficherMessage(e.message, true); }
+  finally { bouton.disabled = false; }
+});
+
+$("whatsapp-personnes").addEventListener("submit", async (evt) => {
+  const form = evt.target.closest("form[data-form]");
+  if (!form) return;
+  evt.preventDefault();
+  const id = Number(form.dataset.id), p = personneWa(id), erreur = form.querySelector("[data-erreur]");
+  const bouton = form.querySelector("button[type=submit]");
+  let corps, canal;
+  if (form.dataset.form === "whatsapp") {
+    const numero = normaliserNumero(form.numero.value), cle = form.cle.value.trim();
+    if (!NUMERO.test(numero)) { erreur.textContent = "Numéro invalide : écrivez-le avec l'indicatif, par exemple +212 6 12 34 56 78."; return; }
+    if (!CLE.test(cle)) { erreur.textContent = "Clé invalide : recopiez les chiffres que CallMeBot a envoyés après « APIKEY is »."; return; }
+    corps = { whatsapp_numero: numero, whatsapp_cle: cle }; canal = "whatsapp";
+  } else {
+    const compte = normaliserCompte(form.compte.value);
+    if (!COMPTE.test(compte)) { erreur.textContent = "Écrivez son nom d'utilisateur Telegram (@nom, 5 caractères au moins) ou son numéro avec l'indicatif."; return; }
+    corps = { appel_compte: compte }; canal = "appel";
+  }
+  erreur.textContent = ""; bouton.disabled = true;
+  try {
+    await api(`/api/v1/admin/utilisateurs/${id}`, { method: "PATCH", body: JSON.stringify(corps) });
+  } catch (e) { erreur.textContent = e.message; bouton.disabled = false; return; }
+  afficherMessage(canal === "appel" ? `Appel d'alerte réglé pour ${p.nom}.` : `WhatsApp relié pour ${p.nom}.`);
+  $(`wa-zone-${id}`).innerHTML = "";
+  await chargerWhatsapp();
+  try { await lancerEssai(personneWa(id) || p, canal); } catch (e) { afficherMessage(e.message, true); }
+});
+
+async function lancerEssai(p, canal) {
+  const r = canal === "appel"
+    ? await api(`/api/v1/admin/utilisateurs/${p.id}/test-appel`, { method: "POST" })
+    : await api(`/api/v1/admin/utilisateurs/${p.id}/test-notification?canal=whatsapp`, { method: "POST" });
+  suivreEssai(p, canal, r.notifications || []);
+}
+function suivreEssai(p, canal, ids) {
+  clearInterval(suivisEssai.get(p.id));
+  const fin = Date.now() + 150000, nom = echapper(p.nom);
+  const ecrire = (classe, html) => {
+    const el = $(`wa-suivi-${p.id}`);
+    if (el) { el.className = "wa-suivi " + classe; el.innerHTML = insecables(html); }
+  };
+  const arreter = () => { clearInterval(suivisEssai.get(p.id)); suivisEssai.delete(p.id); };
+  ecrire("", canal === "appel" ? `⏳ Appel d'essai en file pour ${nom}…` : `⏳ Essai WhatsApp en cours d'envoi à ${nom}…`);
+  if (!ids.length) return;
+  const tour = async () => {
+    let n;
+    try { n = (await api(`/api/v1/admin/notifications?ids=${ids.join(",")}`))[0]; } catch (e) { return; }
+    if (!n) return;
+    if (n.statut === "envoye") {
+      arreter();
+      ecrire("reussi", canal === "appel"
+        ? `✔ CallMeBot a lancé l'appel : le téléphone de ${nom} doit sonner dans Telegram (parfois après quelques `
+          + `minutes, la file de CallMeBot est partagée). S'il ne sonne pas : Telegram → Paramètres → Confidentialité `
+          + `→ Appels doit autoriser « Tout le monde ».`
+        : `✔ CallMeBot a accepté l'essai : le message doit arriver sur le WhatsApp de ${nom} dans la minute.`);
+    } else if (n.statut !== "a_envoyer") {
+      arreter();
+      ecrire("echoue", `✘ ${canal === "appel" ? "Appel" : "Message"} refusé : ${echapper(n.erreur || n.statut)}. `
+        + (canal === "appel"
+          ? `${nom} doit d'abord envoyer /start à ${echapper(whatsapp.bot_appels)} dans Telegram ; vérifiez aussi le compte.`
+          : `Vérifiez le numéro et la clé (celle que CallMeBot a envoyée à ce numéro), puis « Délier » et « Relier ».`));
+    } else if (Date.now() > fin) {
+      arreter();
+      ecrire("echoue", `Toujours en attente${n.erreur ? " : " + echapper(n.erreur) : ""}. Vérifiez la connexion `
+        + `Internet du PC ; l'envoi continue tout seul.`);
+    } else if (n.erreur) {
+      ecrire("", `⏳ Nouvel essai bientôt (${echapper(n.erreur)})…`);
+    }
+  };
+  tour();
+  suivisEssai.set(p.id, setInterval(tour, 2000));
+}
+
+// ---------- Courbes de température et d'humidité ----------
+const PERIODES = { 6: "6 h", 24: "24 h", 168: "7 jours", 720: "30 jours" };
+const courbes = { heures: 24, frigo: null, serie: "temperature", donnees: null, cle: null, dernierTs: null,
+  chargeLe: 0, enCours: false, largeur: 0 };
+const nombre = (v, d) => v.toFixed(d).replace(".", ",").replace(/^-(0(,0+)?)$/, "$1");
+const sansMs = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+// Bouton « Voir graphe température / humidité » d'une carte : le graphe s'ouvre dans une fenêtre.
+function ouvrirGraphe(frigoId, serie) {
+  const f = donnees.refrigerateurs.find((x) => x.id === frigoId);
+  courbes.frigo = frigoId; courbes.serie = serie;
+  $("graphe-titre").textContent = `${serie === "temperature" ? "Température (°C)" : "Humidité (%)"} — ${f.nom}`;
+  if (!$("dialogue-graphe").open) $("dialogue-graphe").showModal();
+  if (courbes.donnees && courbes.cle === `${frigoId}:${courbes.heures}`) dessinerCourbes();
+  else {
+    $("graphe-dialogue").querySelector(".trace").innerHTML = '<p class="details">Chargement…</p>';
+    $("graphe-dialogue").querySelector(".resume-courbe").textContent = "";
+    chargerCourbes();
+  }
+}
+
+function majCourbes(d) {  // graphe ouvert et nouveau relevé (ou fenêtre de temps à faire glisser) : on recharge
+  if (!$("dialogue-graphe").open || courbes.frigo === null) return;
+  const f = d.refrigerateurs.find((x) => x.id === courbes.frigo), ts = f && f.derniere_mesure ? f.derniere_mesure.ts : null;
+  if (ts !== courbes.dernierTs || Date.now() - courbes.chargeLe > 5 * 60000) chargerCourbes();
+}
+
+async function chargerCourbes() {
+  if (courbes.enCours) return;
+  courbes.enCours = true;
+  $("graphe-dialogue").classList.add("chargement");  // le tracé précédent reste affiché pendant le chargement
+  const demande = { frigo: courbes.frigo, heures: courbes.heures };
+  try {
+    const c = await api(`/api/v1/refrigerateurs/${demande.frigo}/courbes?heures=${demande.heures}`);
+    if (demande.frigo === courbes.frigo && demande.heures === courbes.heures) {
+      const f = donnees && donnees.refrigerateurs.find((x) => x.id === demande.frigo);
+      courbes.donnees = c; courbes.cle = `${demande.frigo}:${demande.heures}`; courbes.chargeLe = Date.now();
+      courbes.dernierTs = f && f.derniere_mesure ? f.derniere_mesure.ts : null;
+      dessinerCourbes();
+    }
+  } catch (e) { afficherMessage(e.message, true); }
+  finally {
+    courbes.enCours = false;
+    $("graphe-dialogue").classList.remove("chargement");
+    if (demande.frigo !== courbes.frigo || demande.heures !== courbes.heures) chargerCourbes();
+  }
+}
+
+function dessinerCourbes() {
+  const c = courbes.donnees, figure = $("graphe-dialogue");
+  if (!c || !$("dialogue-graphe").open) return;
+  courbes.largeur = figure.clientWidth;
+  const commun = { debut: c.debut_ms, fin: c.fin_ms, frigo: c.refrigerateur, periode: PERIODES[courbes.heures],
+    hauteur: courbes.largeur < 520 ? 250 : 340 };
+  if (courbes.serie === "temperature") {
+    tracer(figure, { ...commun, serie: c.temperature, nom: "Température", unite: "°C", decimales: 1, bande: [c.t_min, c.t_max] });
+  } else {
+    tracer(figure, { ...commun, serie: c.humidite, nom: "Humidité", unite: "%", decimales: 0, bornes: [0, 100] });
+  }
+}
+$("graphe-fermer").addEventListener("click", () => $("dialogue-graphe").close());
+$("graphe-ok").addEventListener("click", () => $("dialogue-graphe").close());
+
+function pasNet(brut) {
+  const m = 10 ** Math.floor(Math.log10(brut)), r = brut / m;
+  return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * m;
+}
+const PAS_X = [3600e3, 2 * 3600e3, 3 * 3600e3, 6 * 3600e3, 12 * 3600e3, 864e5, 2 * 864e5, 7 * 864e5];
+const deux = (n) => String(n).padStart(2, "0");
+
+// Une courbe : plage autorisée en fond (température), ligne bleue, en rouge hors de la plage, trous de données
+// laissés vides, dernière valeur au bout de la ligne, viseur + infobulle au survol, au doigt et au clavier.
+function tracer(figure, o) {
+  const zone = figure.querySelector(".trace"), pts = o.serie.points, s = o.serie;
+  const L = Math.max(280, Math.round(zone.clientWidth)), H = o.hauteur || (L < 520 ? 200 : 240);
+  const m = { g: 40, d: 14, h: 12, b: 26 }, lp = L - m.g - m.d, hp = H - m.h - m.b;
+  let bas = Infinity, haut = -Infinity;
+  for (const [, v] of pts) { bas = Math.min(bas, v); haut = Math.max(haut, v); }
+  if (o.bande) { bas = Math.min(bas, o.bande[0]); haut = Math.max(haut, o.bande[1]); }
+  if (!Number.isFinite(bas)) { [bas, haut] = o.bornes || [0, 10]; }
+  const marge = Math.max((haut - bas) * 0.08, o.decimales ? 0.5 : 2);
+  bas -= marge; haut += marge;
+  if (o.bornes) { bas = Math.max(bas, o.bornes[0]); haut = Math.min(haut, o.bornes[1]); }
+  const pas = pasNet((haut - bas) / 5);
+  bas = Math.floor(bas / pas) * pas; haut = Math.ceil(haut / pas) * pas;
+  const x = (t) => m.g + (t - o.debut) / (o.fin - o.debut) * lp, y = (v) => m.h + (haut - v) / (haut - bas) * hp;
+  const f1 = (n) => n.toFixed(1), hors = (v) => !!o.bande && (v < o.bande[0] || v > o.bande[1]);
+  const derniere = pts.length ? pts[pts.length - 1] : null;
+  const resume = derniere ? `dernière ${nombre(derniere[1], o.decimales)} ${o.unite} · min ${nombre(s.min, o.decimales)} · `
+    + `max ${nombre(s.max, o.decimales)} · moyenne ${nombre(s.moyenne, o.decimales)} sur ${o.periode}` : `aucune mesure sur ${o.periode}`;
+  figure.querySelector(".resume-courbe").textContent = resume;
+  let svg = `<svg viewBox="0 0 ${L} ${H}" width="${L}" height="${H}" tabindex="0" role="img" `
+    + `aria-label="${echapper(`${o.nom} de ${o.frigo}, ${resume}. Flèches gauche et droite pour lire chaque relevé.`)}">`;
+  const decY = pas >= 1 ? 0 : pas >= 0.1 ? 1 : 2;  // jamais une graduation arrondie (7,5 écrit « 8 »)
+  for (let v = bas; v <= haut + pas / 2; v += pas) {
+    svg += `<line class="grille" x1="${m.g}" x2="${L - m.d}" y1="${f1(y(v))}" y2="${f1(y(v))}"/>`
+      + `<text class="axe-texte" x="${m.g - 6}" y="${f1(y(v))}" dy="0.32em" text-anchor="end">${nombre(v, decY)}</text>`;
+  }
+  if (o.bande) {
+    const [b0, b1] = o.bande;
+    svg += `<rect class="bande" x="${m.g}" y="${f1(y(b1))}" width="${lp}" height="${f1(y(b0) - y(b1))}"/>`
+      + `<line class="bande-bord" x1="${m.g}" x2="${L - m.d}" y1="${f1(y(b1))}" y2="${f1(y(b1))}"/>`
+      + `<line class="bande-bord" x1="${m.g}" x2="${L - m.d}" y1="${f1(y(b0))}" y2="${f1(y(b0))}"/>`
+      + `<text class="bande-texte" x="${m.g + 6}" y="${f1(y(b1) + 14)}">Plage autorisée ${nombre(b0, 1)} à ${nombre(b1, 1)} °C</text>`
+      + `<defs><clipPath id="${figure.id}-dans"><rect x="0" y="${f1(y(b1))}" width="${L}" height="${f1(y(b0) - y(b1))}"/></clipPath>`
+      + `<clipPath id="${figure.id}-hors"><rect x="0" y="0" width="${L}" height="${f1(y(b1))}"/>`
+      + `<rect x="0" y="${f1(y(b0))}" width="${L}" height="${f1(H - y(b0))}"/></clipPath></defs>`;
+  }
+  // heures (ou jours) en bas, alignées sur l'heure du laboratoire
+  const pasX = PAS_X.find((p) => lp / ((o.fin - o.debut) / p) >= 64) || PAS_X[PAS_X.length - 1], dec = decalageMin * 60000;
+  for (let t = Math.ceil((o.debut + dec) / pasX) * pasX - dec; t <= o.fin; t += pasX) {
+    const l = new Date(t + dec), minuit = l.getUTCHours() === 0 && l.getUTCMinutes() === 0;
+    const texte = pasX >= 864e5 || minuit ? `${deux(l.getUTCDate())}/${deux(l.getUTCMonth() + 1)}` : `${deux(l.getUTCHours())}:00`;
+    const xx = x(t), ancre = xx > L - m.d - 16 ? "end" : "middle";
+    svg += `<line class="axe" x1="${f1(xx)}" x2="${f1(xx)}" y1="${H - m.b}" y2="${H - m.b + 4}"/>`
+      + `<text class="axe-texte" x="${f1(xx)}" y="${H - m.b + 16}" text-anchor="${ancre}">${texte}</text>`;
+  }
+  svg += `<line class="axe" x1="${m.g}" x2="${L - m.d}" y1="${H - m.b}" y2="${H - m.b}"/>`;
+  // la ligne s'interrompt sur les trous de données ; un relevé isolé reste visible sous forme de point
+  let chemin = "";
+  const isoles = [];
+  pts.forEach(([t, v], i) => {
+    const nouveau = i === 0 || t - pts[i - 1][0] > s.trou_ms, seul = nouveau && (i === pts.length - 1 || pts[i + 1][0] - t > s.trou_ms);
+    if (seul) isoles.push([t, v]); else chemin += `${nouveau ? "M" : "L"}${f1(x(t))},${f1(y(v))}`;
+  });
+  const dessin = (rouge, clip) => (chemin ? `<path class="ligne${rouge ? " hors" : ""}" d="${chemin}"${clip ? ` clip-path="url(#${clip})"` : ""}/>` : "")
+    + isoles.map(([t, v]) => `<circle class="point${rouge ? " hors" : ""}" cx="${f1(x(t))}" cy="${f1(y(v))}" r="3"${clip ? ` clip-path="url(#${clip})"` : ""}/>`).join("");
+  svg += o.bande ? dessin(false, `${figure.id}-dans`) + dessin(true, `${figure.id}-hors`) : dessin(false);
+  if (derniere) {
+    const cx = x(derniere[0]), cy = y(derniere[1]), dessus = cy - m.h > 20;
+    svg += `<circle class="fin${hors(derniere[1]) ? " hors" : ""}" cx="${f1(cx)}" cy="${f1(cy)}" r="4"/>`
+      + `<text class="valeur-fin" x="${f1(cx < m.g + 70 ? cx + 8 : cx - 6)}" y="${f1(dessus ? cy - 9 : cy + 18)}" `
+      + `text-anchor="${cx < m.g + 70 ? "start" : "end"}">${nombre(derniere[1], o.decimales)} ${o.unite}</text>`;
+  } else {
+    svg += `<text class="axe-texte" x="${m.g + lp / 2}" y="${m.h + hp / 2}" text-anchor="middle">Aucune mesure sur cette période</text>`;
+  }
+  svg += `<line class="viseur" x1="0" x2="0" y1="${m.h}" y2="${H - m.b}" visibility="hidden"/>`
+    + `<circle class="viseur-point" r="5" visibility="hidden"/></svg>`;
+  zone.innerHTML = svg + `<div class="infobulle cache"></div>`;
+
+  const el = zone.querySelector("svg"), viseur = el.querySelector(".viseur"), point = el.querySelector(".viseur-point");
+  const bulle = zone.querySelector(".infobulle");
+  let actif = -1;
+  const montrer = (i) => {
+    actif = i;
+    if (i < 0) { viseur.setAttribute("visibility", "hidden"); point.setAttribute("visibility", "hidden"); bulle.classList.add("cache"); return; }
+    const [t, v] = pts[i], cx = x(t), cy = y(v);
+    viseur.setAttribute("x1", f1(cx)); viseur.setAttribute("x2", f1(cx)); viseur.setAttribute("visibility", "visible");
+    point.setAttribute("cx", f1(cx)); point.setAttribute("cy", f1(cy)); point.setAttribute("visibility", "visible");
+    point.setAttribute("class", "viseur-point" + (hors(v) ? " hors" : ""));
+    const valeur = document.createElement("b"), quand = document.createElement("span");
+    valeur.textContent = `${nombre(v, o.decimales)} ${o.unite}`;
+    quand.className = "details"; quand.textContent = dateHeure(sansMs(t));
+    bulle.replaceChildren(valeur, quand);
+    if (hors(v)) { const h = document.createElement("span"); h.className = "couleur-hors_plage"; h.textContent = "⚠ hors plage"; bulle.append(h); }
+    bulle.classList.remove("cache");
+    const echelle = el.getBoundingClientRect().width / L;
+    bulle.style.left = Math.min(Math.max(cx * echelle - bulle.offsetWidth / 2, 0), zone.clientWidth - bulle.offsetWidth) + "px";
+    bulle.style.top = Math.max(0, cy * echelle - bulle.offsetHeight - 14) + "px";
+  };
+  const plusProche = (t) => {  // recherche dichotomique du relevé le plus proche de l'instant visé
+    let a = 0, b = pts.length - 1;
+    while (b - a > 1) { const c = (a + b) >> 1; if (pts[c][0] < t) a = c; else b = c; }
+    return Math.abs(pts[a][0] - t) <= Math.abs(pts[b][0] - t) ? a : b;
+  };
+  const viser = (e) => {
+    if (!pts.length) return;
+    const r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * L;
+    montrer(plusProche(o.debut + (px - m.g) / lp * (o.fin - o.debut)));
+  };
+  el.addEventListener("pointermove", viser);
+  el.addEventListener("pointerdown", viser);
+  el.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") montrer(-1); });
+  el.addEventListener("focus", () => { if (actif < 0 && pts.length) montrer(pts.length - 1); });
+  el.addEventListener("blur", () => montrer(-1));
+  el.addEventListener("keydown", (e) => {
+    if (!pts.length) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const depart = actif < 0 ? pts.length - 1 : actif;
+      montrer(Math.min(pts.length - 1, Math.max(0, depart + (e.key === "ArrowLeft" ? -1 : 1))));
+    } else if (e.key === "Escape") montrer(-1);
+  });
+}
+
+document.querySelectorAll("[data-heures]").forEach((bouton) => bouton.addEventListener("click", () => {
+  courbes.heures = Number(bouton.dataset.heures);
+  document.querySelectorAll("[data-heures]").forEach((b) => b.setAttribute("aria-pressed", String(b === bouton)));
+  chargerCourbes();
+}));
+$("courbe-export").addEventListener("click", (e) => {
+  const c = courbes.donnees;
+  if (c) telecharger(`/api/v1/rapports/mesures.csv?refrigerateur_id=${courbes.frigo}&debut=${encodeURIComponent(sansMs(c.debut_ms))}`
+    + `&fin=${encodeURIComponent(sansMs(c.fin_ms))}`, "mesures.csv", e.currentTarget);
+});
+// largeur de la page changée (téléphone tourné, fenêtre redimensionnée) : on redessine à la bonne taille
+let redessin = null;
+new ResizeObserver(() => {
+  if (!$("dialogue-graphe").open || $("graphe-dialogue").clientWidth === courbes.largeur) return;
+  cancelAnimationFrame(redessin); redessin = requestAnimationFrame(dessinerCourbes);
+}).observe($("graphe-dialogue"));
+
+if (jeton) demarrer(); else $("connexion").classList.remove("cache");
+afficherVue();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Serveur de monitoring des réfrigérateurs — versions testées (Python 3.11 à 3.14).
+# Installation : python -m pip install -r requirements.txt
+fastapi==0.162.0
+uvicorn==0.54.0
+SQLAlchemy==2.1.6
+pydantic==2.14.2
+httpx==0.28.1
+reportlab==5.1.0
+# Fuseaux horaires : indispensable sous Windows, et à garder à jour
+# (le Maroc est passé définitivement à UTC+0 le 20/09/2026).
+tzdata>=2026.6

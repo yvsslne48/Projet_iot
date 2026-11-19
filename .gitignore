@@ -1,0 +1,26 @@
+# ---- Secrets : jamais dans Git (passer le vrai fichier au collègue en privé) ----
+.env
+.env.*
+!.env.exemple
+capteur_frigo_kit/capteur_frigo/config.h
+
+# ---- Données du labo (base, clé secrète, mot de passe admin, sauvegardes) ----
+serveur_monitoring/donnees/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# ---- Mesures de test du petit serveur du kit ----
+capteur_frigo_kit/serveur_test/mesures.csv
+
+# ---- Environnements Python et fichiers générés ----
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# ---- Éditeurs ----
+.idea/
+.vscode/
